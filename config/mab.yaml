@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mab-explainability
+  labels:
+    app: mab-explainability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mab-explainability
+  template:
+    metadata:
+      labels:
+        app: mab-explainability
+    spec:
+      initContainers:
+      - name: wait-for-mab-explainability-updater
+        image: busybox:1.36
+        command: ['sh', '-c', 'until nc -z mab-explainability-updater-service 8009; do echo "waiting for mab-explainability-updater..."; sleep 5; done']
+      containers:
+      - name: mab-explainability
+        image: nexus.toucanint.com/superstream/mab_explainability:tag
+        command: ["uvicorn", "main_explainable:app", "--host", "0.0.0.0", "--port", "8010"]
+        ports:
+        - containerPort: 8010
+        envFrom:
+        - configMapRef:
+            name: app-super-ai-config
+        imagePullPolicy: Always
+      imagePullSecrets:
+      - name: nexus-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mab-explainability-service
+spec:
+  type: NodePort
+  selector:
+    app: mab-explainability
+  ports:
+  - protocol: TCP
+    port: 8010
+    targetPort: 8010
+    nodePort: 30010

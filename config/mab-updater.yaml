@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mab-explainability-updater
+  labels:
+    app: mab-explainability-updater
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mab-explainability-updater
+  template:
+    metadata:
+      labels:
+        app: mab-explainability-updater
+    spec:
+      containers:
+      - name: mab-explainability-updater
+        image: nexus.toucanint.com/superstream/mab_explainability:tag
+        command: ["uvicorn", "update_pg_details:app", "--host", "0.0.0.0", "--port", "8009"]
+        ports:
+        - containerPort: 8009
+        envFrom:
+        - configMapRef:
+            name: app-super-ai-config
+        imagePullPolicy: Always
+      imagePullSecrets:
+      - name: nexus-secret
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mab-explainability-updater-service
+spec:
+  type: NodePort
+  selector:
+    app: mab-explainability-updater
+  ports:
+  - protocol: TCP
+    port: 8009
+    targetPort: 8009
+    nodePort: 30089
